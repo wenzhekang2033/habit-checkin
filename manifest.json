@@ -1,12 +1,11 @@
-{
+﻿{
   "name": "习惯打卡",
-  "short_name": "打卡",
+  "short_name": "习惯打卡",
   "description": "每日习惯打卡追踪工具",
-  "start_url": "/habit-checkin/",
-  "scope": "/habit-checkin/",
+  "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#4CAF50",
+  "background_color": "#f5f5f5",
+  "theme_color": "#4A90D9",
   "orientation": "portrait",
   "icons": [
     {
@@ -17,7 +16,8 @@
     {
       "src": "icon-512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }

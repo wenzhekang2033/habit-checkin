@@ -1,15 +1,49 @@
-// sw.js - Service Worker for offline support & PWA install
-self.addEventListener('install', function(e) {
-  self.skipWaiting();
-  e.waitUntil(caches.open('habit').then(function(c) {
-    return c.addAll(['./', './manifest.json', './icon-192.png']);
-  }));
+﻿const CACHE_NAME = 'habit-tracker-v1';
+const urlsToCache = [
+  './',
+  './index.html',
+  './manifest.json'
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => {
+      return cache.addAll(urlsToCache);
+    })
+  );
 });
-self.addEventListener('activate', function(e) {
-  e.waitUntil(clients.claim());
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((cacheNames) => {
+      return Promise.all(
+        cacheNames.map((name) => {
+          if (name !== CACHE_NAME) {
+            return caches.delete(name);
+          }
+        })
+      );
+    })
+  );
+  self.clients.claim();
 });
-self.addEventListener('fetch', function(e) {
-  e.respondWith(caches.match(e.request).then(function(r) {
-    return r || fetch(e.request);
-  }));
+
+self.addEventListener('fetch', (event) => {
+  event.respondWith(
+    caches.match(event.request).then((response) => {
+      if (response) {
+        return response;
+      }
+      return fetch(event.request).then((fetchResponse) => {
+        if (!fetchResponse || fetchResponse.status !== 200 || fetchResponse.type !== 'basic') {
+          return fetchResponse;
+        }
+        const responseToCache = fetchResponse.clone();
+        caches.open(CACHE_NAME).then((cache) => {
+          cache.put(event.request, responseToCache);
+        });
+        return fetchResponse;
+      });
+    })
+  );
 });

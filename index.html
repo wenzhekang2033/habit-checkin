@@ -2,1123 +2,487 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>习惯打卡</title>
+<link rel="preload" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" as="style">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" media="print" onload="this.media='all'">
+
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/lz-string@1.5.0/libs/lz-string.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js" defer></script>
+
 <style>
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
-    background: #f5f5f5;
-    color: #1a1a1a;
-    -webkit-font-smoothing: antialiased;
-  }
-  .container {
-    max-width: 480px;
-    margin: 0 auto;
-    min-height: 100vh;
-    background: #fff;
-    padding: 24px 20px;
-  }
-  .hidden { display: none !important; }
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;background:#f5f5f5;color:#1a1a1a;-webkit-font-smoothing:antialiased}
+.container{max-width:480px;margin:0 auto;min-height:100vh;background:#fff;padding:24px 20px;padding-top:max(24px,env(safe-area-inset-top));padding-bottom:max(24px,env(safe-area-inset-bottom))}
+.hidden{display:none!important}
+.header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px}
+.header-left{flex:1}
+.date-display{font-size:20px;font-weight:600;color:#1a1a1a}
+.progress{margin-top:4px;font-size:14px;color:#888}
+.progress .num{color:#34d399;font-weight:600}
+.header-actions{display:flex;gap:2px;flex-shrink:0;margin-top:2px}
+.header-btn{width:32px;height:32px;border:none;background:transparent;border-radius:6px;cursor:pointer;font-size:16px;color:#999;display:flex;align-items:center;justify-content:center;transition:background .15s,color .15s}
+.header-btn:hover{background:#f0f0f0;color:#555}
+.header-btn.active-del{color:#ef4444;background:#fef2f2}
+.header-btn.active-sort{color:#34d399;background:#ecfdf5}
+.habit-list{min-height:60px}
+.mode-banner{display:none;margin-bottom:12px;padding:10px 14px;border-radius:8px;font-size:13px;align-items:center;justify-content:space-between;gap:10px;line-height:1.5}
+.mode-banner.show{display:flex}
+.mode-banner.delete-mode{background:#fef2f2;color:#991b1b;border:1px solid #fecaca}
+.mode-banner.sort-mode{background:#eff6ff;color:#1e40af;border:1px solid #bfdbfe}
+.mode-banner .banner-icon{font-size:16px}
+.mode-banner .banner-title{font-weight:600;margin:0 4px}
+.mode-banner .banner-hint{color:#555;flex:1}
+.habit-item{position:relative;display:flex;align-items:center;padding:14px 8px;margin-bottom:2px;border-radius:8px;min-height:48px;user-select:none;background:rgba(52,211,153,.08);transition:background .15s}.habit-item.completed{background:#f3f4f6}
+.daily-badge{position:absolute;top:1px;left:4px;font-size:9px;color:#34d399;font-weight:600;transform:rotate(-15deg);transform-origin:top left;line-height:1;opacity:.7;pointer-events:none}
+.drag-handle{font-size:16px;color:#ccc;cursor:grab;padding:8px 6px 8px 0;flex-shrink:0;display:none;line-height:1}
+.drag-handle.show{display:inline}
+.drag-handle:active{cursor:grabbing}
+.habit-name{flex:1;font-size:17px;font-weight:600;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:12px}
+.habit-name.checked{color:#bbb}
+.habit-checkmark{font-size:14px;color:#34d399;flex-shrink:0;margin-left:8px;display:none}
+.habit-checkmark.show{display:inline}
+.habit-delete-x{font-size:18px;color:#ef4444;cursor:pointer;padding:6px 8px 6px 12px;flex-shrink:0;display:none}
+.habit-delete-x.show{display:inline}
+.habit-delete-x:hover{color:#dc2626}
+.habit-item.dragging{opacity:0}
+.sortable-fallback{opacity:.95;box-shadow:0 4px 12px rgba(0,0,0,.12);background:#fff;border-radius:6px;padding:10px 12px;z-index:999}
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:100}
+.modal-box{background:#fff;border-radius:10px;padding:24px;width:300px;max-width:90vw;text-align:center}
+.modal-box p{font-size:15px;line-height:1.5;margin-bottom:16px;color:#1a1a1a}
+.modal-input{width:100%;border:1px solid #ddd;border-radius:6px;padding:14px;font-size:18px;outline:none;text-align:center;transition:border-color .15s;margin-bottom:12px}
+.modal-input:focus{border-color:#34d399}
+.modal-full-btn{width:100%;border:none;padding:12px;border-radius:6px;font-size:15px;cursor:pointer;font-weight:600;transition:all .15s}
+.modal-full-btn:disabled{opacity:.35;cursor:default}
+.modal-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.modal-actions button{border:none;padding:10px 20px;border-radius:6px;font-size:14px;cursor:pointer;font-weight:600;transition:all .15s;min-width:80px}
+.btn-secondary{background:#f0f0f0;color:#333}
+.btn-secondary:hover{background:#e5e5e5}
+.btn-primary{background:#34d399;color:#fff}
+.btn-primary:hover{background:#2ec48d}
+.btn-danger{background:#ef4444;color:#fff}
+.btn-danger:hover{background:#dc2626}
+.btn-cancel{background:#f0f0f0;color:#333}
+.btn-cancel:hover{background:#e5e5e5}
+.btn-link{display:inline-block;background:none;border:none;color:#888;font-size:13px;cursor:pointer;text-decoration:underline;padding:4px}
+.btn-link:hover{color:#555}
+.history-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.history-header button{border:none;background:none;font-size:14px;color:#666;cursor:pointer;padding:4px 8px}
+.history-header button:hover{color:#333}
+.month-nav{display:flex;align-items:center;justify-content:center;gap:16px;margin-bottom:16px;font-size:15px;font-weight:600;color:#1a1a1a}
+.month-nav button{border:none;background:none;font-size:16px;color:#999;cursor:pointer;padding:4px 8px}
+.month-nav button:hover{color:#333}
+.calendar-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.calendar-grid .weekday{font-size:12px;color:#bbb;padding:8px 0 4px;font-weight:500}
+.calendar-grid .day-cell{padding:8px 0;font-size:14px;color:#1a1a1a;cursor:default;border-radius:4px;position:relative}
+.calendar-grid .day-cell.other-month{color:#ddd}
+.calendar-grid .day-cell.has-record{cursor:pointer}
+.calendar-grid .day-cell.has-record:hover{background:#f0fdf4}.day-cell.today{box-shadow:inset 0 0 0 1px #34d399;font-weight:700}
+.calendar-grid .day-cell .dot{display:block;width:4px;height:4px;border-radius:50%;margin:3px auto 0}
+.calendar-grid .day-cell .dot.green{background:#34d399}
+.calendar-grid .day-cell .dot.gray{background:#ddd}
+.detail-list{text-align:left;margin-bottom:16px;max-height:240px;overflow-y:auto}
+.detail-item{padding:8px 8px;font-size:14px;color:#1a1a1a;margin-bottom:2px;border-radius:8px}
 
-  .header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    margin-bottom: 20px;
-  }
-  .header-left { flex: 1; }
-  .date-display {
-    font-size: 20px;
-    font-weight: 600;
-    color: #1a1a1a;
-  }
-  .progress {
-    margin-top: 4px;
-    font-size: 14px;
-    color: #888;
-  }
-  .progress .num { color: #34d399; font-weight: 600; }
-  .header-actions {
-    display: flex;
-    gap: 2px;
-    flex-shrink: 0;
-    margin-top: 2px;
-  }
-  .header-btn {
-    width: 32px;
-    height: 32px;
-    border: none;
-    background: transparent;
-    border-radius: 6px;
-    cursor: pointer;
-    font-size: 16px;
-    color: #999;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: background 0.15s, color 0.15s;
-  }
-  .header-btn:hover { background: #f0f0f0; color: #555; }
-  .header-btn.active-del { color: #ef4444; background: #fef2f2; }
-
-  .habit-list { }
-  .habit-item {
-    position: relative;
-    display: flex;
-    align-items: center;
-    padding: 14px 4px 14px 4px;
-    border-bottom: 1px solid #eee;
-    min-height: 48px;
-    user-select: none;
-  }
-  .daily-badge {
-    position: absolute;
-    top: 1px;
-    left: 4px;
-    font-size: 9px;
-    color: #34d399;
-    font-weight: 600;
-    transform: rotate(-15deg);
-    transform-origin: top left;
-    line-height: 1;
-    opacity: 0.7;
-    pointer-events: none;
-  }
-  .habit-circle {
-    font-size: 22px;
-    line-height: 1;
-    margin-right: 10px;
-    color: #ccc;
-    flex-shrink: 0;
-    transition: color 0.15s;
-    cursor: pointer;
-  }
-  .habit-circle.checked { color: #34d399; }
-  .habit-name {
-    flex: 1;
-    font-size: 16px;
-    line-height: 1.4;
-    padding-left: 0;
-  }
-  .habit-name.checked { color: #bbb; }
-  .habit-checkmark {
-    font-size: 14px;
-    color: #34d399;
-    flex-shrink: 0;
-    margin-left: 8px;
-    display: none;
-  }
-  .habit-checkmark.show { display: inline; }
-  .habit-delete-x {
-    font-size: 18px;
-    color: #ef4444;
-    cursor: pointer;
-    padding: 6px 8px 6px 12px;
-    flex-shrink: 0;
-    display: none;
-  }
-  .habit-delete-x.show { display: inline; }
-  .habit-delete-x:hover { color: #dc2626; }
-
-  /* --- Modal --- */
-  .modal-overlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(0,0,0,0.35);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 100;
-  }
-  .modal-box {
-    background: #fff;
-    border-radius: 10px;
-    padding: 24px;
-    width: 300px;
-    max-width: 90vw;
-    text-align: center;
-  }
-  .modal-box p {
-    font-size: 15px;
-    line-height: 1.5;
-    margin-bottom: 16px;
-    color: #1a1a1a;
-  }
-  .modal-input {
-    width: 100%;
-    border: 1px solid #ddd;
-    border-radius: 6px;
-    padding: 14px;
-    font-size: 18px;
-    outline: none;
-    text-align: center;
-    transition: border-color 0.15s;
-    margin-bottom: 12px;
-  }
-  .modal-input:focus { border-color: #34d399; }
-  .modal-full-btn {
-    width: 100%;
-    border: none;
-    padding: 12px;
-    border-radius: 6px;
-    font-size: 15px;
-    cursor: pointer;
-    font-weight: 600;
-    transition: all 0.15s;
-  }
-  .modal-full-btn:disabled {
-    opacity: 0.35;
-    cursor: default;
-  }
-  .modal-actions {
-    display: flex;
-    gap: 10px;
-    justify-content: center;
-    flex-wrap: wrap;
-  }
-  .modal-actions button {
-    border: none;
-    padding: 10px 20px;
-    border-radius: 6px;
-    font-size: 14px;
-    cursor: pointer;
-    font-weight: 600;
-    transition: all 0.15s;
-    min-width: 80px;
-  }
-  .btn-secondary { background: #f0f0f0; color: #333; }
-  .btn-secondary:hover { background: #e5e5e5; }
-  .btn-primary { background: #34d399; color: #fff; }
-  .btn-primary:hover { background: #2ec48d; }
-  .btn-danger { background: #ef4444; color: #fff; }
-  .btn-danger:hover { background: #dc2626; }
-  .btn-cancel { background: #f0f0f0; color: #333; }
-  .btn-cancel:hover { background: #e5e5e5; }
-
-  /* --- Move Modal --- */
-  .move-list { text-align: left; margin-bottom: 16px; max-height: 320px; overflow-y: auto; }
-  .move-item {
-    display: flex;
-    align-items: center;
-    padding: 10px 0;
-    border-bottom: 1px solid #f0f0f0;
-  }
-  .move-item:last-child { border-bottom: none; }
-  .move-input {
-    width: 38px;
-    border: 1px solid #ddd;
-    border-radius: 4px;
-    padding: 4px 0;
-    font-size: 14px;
-    text-align: center;
-    outline: none;
-    flex-shrink: 0;
-    margin-right: 10px;
-    transition: border-color 0.15s;
-  }
-  .move-input:focus { border-color: #34d399; }
-  .move-name { font-size: 15px; color: #1a1a1a; flex: 1; }
-
-  /* --- Calendar --- */
-  .history-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 16px;
-  }
-  .history-header button {
-    border: none;
-    background: none;
-    font-size: 14px;
-    color: #666;
-    cursor: pointer;
-    padding: 4px 8px;
-  }
-  .history-header button:hover { color: #333; }
-  .month-nav {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 16px;
-    margin-bottom: 16px;
-    font-size: 15px;
-    font-weight: 600;
-    color: #1a1a1a;
-  }
-  .month-nav button {
-    border: none;
-    background: none;
-    font-size: 16px;
-    color: #999;
-    cursor: pointer;
-    padding: 4px 8px;
-    transition: color 0.15s;
-  }
-  .month-nav button:hover { color: #333; }
-  .calendar-grid {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    gap: 2px;
-    text-align: center;
-  }
-  .calendar-grid .weekday {
-    font-size: 12px;
-    color: #bbb;
-    padding: 8px 0 4px;
-    font-weight: 500;
-  }
-  .calendar-grid .day-cell {
-    padding: 8px 0;
-    font-size: 14px;
-    color: #1a1a1a;
-    cursor: default;
-    border-radius: 4px;
-    position: relative;
-  }
-  .calendar-grid .day-cell.other-month { color: #ddd; }
-  .calendar-grid .day-cell.has-record { cursor: pointer; }
-  .calendar-grid .day-cell.has-record:hover { background: #f0fdf4; }
-  .calendar-grid .day-cell .dot {
-    display: block;
-    width: 4px;
-    height: 4px;
-    border-radius: 50%;
-    margin: 3px auto 0;
-  }
-  .calendar-grid .day-cell .dot.green { background: #34d399; }
-  .calendar-grid .day-cell .dot.gray { background: #ddd; }
-
-  .detail-list {
-    text-align: left;
-    margin-bottom: 16px;
-    max-height: 240px;
-    overflow-y: auto;
-  }
-  .detail-item {
-    padding: 8px 0;
-    font-size: 14px;
-    color: #1a1a1a;
-    border-bottom: 1px solid #f0f0f0;
-  }
-  .detail-item:last-child { border-bottom: none; }
-  .detail-item.undone { color: #bbb; }
-  .detail-circle {
-    color: #34d399;
-    margin-right: 8px;
-    font-size: 10px;
-    vertical-align: middle;
-  }
-  .detail-date {
-    font-size: 16px;
-    font-weight: 600;
-    margin-bottom: 12px;
-  }
-
-  @media (max-width: 480px) {
-    .container { padding: 20px 16px; }
-  }
+.detail-item.undone{color:#bbb}
+.detail-circle{color:#34d399;margin-right:8px;font-size:10px;vertical-align:middle}
+.detail-date{font-size:16px;font-weight:600;margin-bottom:12px}
+#qrCodeContainer{display:flex;justify-content:center;margin-bottom:12px}
+#qrCodeContainer img{border-radius:6px}
+#qrScannerContainer{width:280px;margin:0 auto 12px}
+@media(max-width:480px){.container{padding:20px 16px;padding-top:max(20px,env(safe-area-inset-top));padding-bottom:max(20px,env(safe-area-inset-bottom))}#qrScannerContainer{width:240px}.drag-handle{padding:10px 6px 10px 0}}
+.loading-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:200}
+.loading-overlay .loading-text{color:#fff;font-size:16px;text-align:center}
 </style>
 </head>
 <body>
 <div class="container" id="app">
-
-  <div id="mainView">
-    <div class="header">
-      <div class="header-left">
-        <div class="date-display" id="dateDisplay"></div>
-        <div class="progress" id="progress"></div>
-      </div>
-      <div class="header-actions">
-        <button class="header-btn" id="addBtn" title="添加习惯">+</button>
-        <button class="header-btn" id="deleteModeBtn" title="删除习惯">✕</button>
-        <button class="header-btn" id="moveModeBtn" title="移动排序">≡</button>
-        <button class="header-btn" id="settingsBtn" title="设置">⚙️</button>
-        <button class="header-btn" id="historyBtn" title="历史记录">📅</button>
-      </div>
-    </div>
-    <div class="habit-list" id="habitList"></div>
-  </div>
-<!-- Settings Modal -->
-<div id="settingsModal" class="modal-overlay hidden">
-  <div class="modal-box" style="text-align: left;">
-    <p style="font-weight: 600; font-size: 16px; margin-bottom: 16px; text-align: center;">设置</p>
-
-    <div style="margin-bottom: 16px;">
-      <p style="font-size: 14px; font-weight: 600; margin-bottom: 8px;">📤 导出数据</p>
-      <p style="font-size: 13px; color: #888; margin-bottom: 8px;">将数据下载为 .json 文件，可备份或迁移到其他设备</p>
-      <button class="modal-full-btn btn-primary" id="exportBtn">导出</button>
-    </div>
-
-    <div style="margin-bottom: 16px; padding-top: 12px; border-top: 1px solid #eee;">
-      <p style="font-size: 14px; font-weight: 600; margin-bottom: 8px;">📥 导入数据</p>
-      <p style="font-size: 13px; color: #888; margin-bottom: 8px;">从 .json 文件恢复数据（将覆盖当前所有数据）</p>
-      <input type="file" id="importFileInput" accept=".json" style="display: none;">
-      <button class="modal-full-btn btn-primary" id="importBtn" style="margin-bottom: 0;">选择文件导入</button>
-    </div>
-
-    <div style="padding-top: 12px; border-top: 1px solid #eee;">
-      <p style="font-size: 14px; font-weight: 600; margin-bottom: 8px;">☁️ 云端同步</p>
-      <p style="font-size: 13px; color: #999; margin-bottom: 8px;">注册云端服务后可实现设备间数据同步</p>
-    </div>
-
-    <button class="btn-secondary" style="width: 100%; margin-top: 12px;" id="closeSettingsBtn">关闭</button>
-  </div>
+<div id="mainView">
+<div class="header">
+<div class="header-left">
+<div class="date-display" id="dateDisplay"></div>
+<div class="progress" id="progress"></div>
+</div>
+<div class="header-actions">
+<button class="header-btn" id="addBtn" title="添加习惯">+</button>
+<button class="header-btn" id="deleteModeBtn" title="删除习惯">✕</button>
+<button class="header-btn" id="sortToggleBtn" title="拖拽排序">≡</button>
+<button class="header-btn" id="migrationBtn" title="数据迁移">⚙</button>
+<button class="header-btn" id="historyBtn" title="历史记录">◷</button>
+</div>
+</div>
+<div class="mode-banner" id="modeBanner"><span><span class="banner-icon" id="bannerIcon"></span><span class="banner-title" id="bannerTitle"></span></span><span class="banner-hint" id="bannerHint"></span></div>
+<div class="habit-list" id="habitList"></div>
+</div>
+<div id="historyView" class="hidden">
+<div class="history-header">
+<button id="backBtn">← 返回</button>
+</div>
+<div class="month-nav">
+<button id="prevMonthBtn">←</button>
+<span id="monthLabel"></span>
+<button id="nextMonthBtn">→</button>
+</div>
+<div class="calendar-grid" id="calendarGrid"></div>
+</div>
 </div>
 
-<!-- Import Confirm Modal -->
-<div id="importConfirmModal" class="modal-overlay hidden">
-  <div class="modal-box">
-    <p>导入数据将覆盖当前所有习惯和打卡记录，此操作不可撤销。</p>
-    <p id="importConfirmDetail" style="font-size: 13px; color: #888; margin-top: 8px;"></p>
-    <div class="modal-actions" style="margin-top: 16px;">
-      <button class="btn-cancel" id="importCancelBtn">取消</button>
-      <button class="btn-danger" id="importConfirmBtn">确认导入</button>
-    </div>
-  </div>
-</div>
-
-  <div id="historyView" class="hidden">
-    <div class="history-header">
-      <button id="backBtn">← 返回</button>
-    </div>
-    <div class="month-nav">
-      <button id="prevMonthBtn">←</button>
-      <span id="monthLabel"></span>
-      <button id="nextMonthBtn">→</button>
-    </div>
-    <div class="calendar-grid" id="calendarGrid"></div>
-  </div>
-
-</div>
-
-<!-- Add Modal -->
 <div id="addModal" class="modal-overlay hidden">
-  <div class="modal-box">
-    <div id="addStep1">
-      <input class="modal-input" id="addInput" type="text" placeholder="输入习惯名称" maxlength="30" autocomplete="off">
-      <button class="modal-full-btn btn-primary" id="addConfirmBtn" disabled>添加</button>
-    </div>
-    <div id="addStep2" class="hidden">
-      <p id="addModalText"></p>
-      <div class="modal-actions">
-        <button class="btn-secondary" id="addTodayBtn">仅今日</button>
-        <button class="btn-primary" id="addDailyBtn">每天</button>
-      </div>
-    </div>
-  </div>
+<div class="modal-box">
+<div id="addStep1">
+<input class="modal-input" id="addInput" type="text" placeholder="输入习惯名称" maxlength="30" autocomplete="off">
+<button class="modal-full-btn btn-primary" id="addConfirmBtn" disabled>添加</button>
 </div>
-
-<!-- Delete Choice -->
+<div id="addStep2" class="hidden">
+<p id="addModalText"></p>
+<div class="modal-actions">
+<button class="btn-secondary" id="addTodayBtn">仅今日</button>
+<button class="btn-primary" id="addDailyBtn">每天</button>
+</div>
+</div>
+</div>
+</div>
 <div id="deleteChoiceModal" class="modal-overlay hidden">
-  <div class="modal-box">
-    <p id="deleteChoiceText"></p>
-    <div class="modal-actions">
-      <button class="btn-secondary" id="delTodayBtn">仅删除今日</button>
-      <button class="btn-danger" id="delPermanentBtn">永久删除</button>
-    </div>
-  </div>
+<div class="modal-box">
+<p id="deleteChoiceText"></p>
+<div class="modal-actions">
+<button class="btn-secondary" id="delTodayBtn">仅删除今日</button>
+<button class="btn-danger" id="delPermanentBtn">永久删除</button>
 </div>
-
-<!-- Confirm -->
+</div>
+</div>
 <div id="confirmModal" class="modal-overlay hidden">
-  <div class="modal-box">
-    <p id="confirmText"></p>
-    <div class="modal-actions">
-      <button class="btn-cancel" id="cancelBtn">取消</button>
-      <button class="btn-danger" id="confirmBtn">确定</button>
-    </div>
-  </div>
+<div class="modal-box">
+<p id="confirmText"></p>
+<div class="modal-actions">
+<button class="btn-cancel" id="cancelBtn">取消</button>
+<button class="btn-danger" id="confirmBtn">确定</button>
 </div>
-
-<!-- Move Modal -->
-<div id="moveModal" class="modal-overlay hidden">
-  <div class="modal-box">
-    <p>调整顺序</p>
-    <div class="move-list" id="moveModalList"></div>
-    <div class="modal-actions">
-      <button class="btn-secondary" id="moveCancelBtn">取消</button>
-      <button class="btn-primary" id="moveConfirmBtn">确认</button>
-    </div>
-  </div>
 </div>
-
-<!-- History Detail -->
+</div>
 <div id="detailModal" class="modal-overlay hidden">
-  <div class="modal-box">
-    <p class="detail-date" id="detailDate"></p>
-    <div class="detail-list" id="detailList"></div>
-    <button class="btn-secondary" id="closeDetailBtn">关闭</button>
-  </div>
+<div class="modal-box">
+<p class="detail-date" id="detailDate"></p>
+<div class="detail-list" id="detailList"></div>
+<div class="modal-actions"><button class="btn-cancel" id="closeDetailBtn">关闭</button></div>
 </div>
-
+</div>
+<div id="migrationModal" class="modal-overlay hidden">
+<div class="modal-box">
+<p style="font-weight:600;font-size:16px;margin-bottom:16px">数据迁移</p>
+<button class="modal-full-btn btn-primary" id="qrExportBtn" style="margin-bottom:10px">📲 扫码导出</button>
+<button class="modal-full-btn btn-primary" id="qrImportBtn" style="margin-bottom:14px">🤳 扫码导入</button>
+<p style="font-size:13px;color:#888;margin-bottom:0">
+<button class="btn-link" id="manualLink">手动文件传输</button>
+</p>
+</div>
+</div>
+<div id="qrShowModal" class="modal-overlay hidden">
+<div class="modal-box">
+<p style="font-weight:600;font-size:16px;margin-bottom:4px">扫码导出</p>
+<p id="qrExportHint" style="font-size:13px;color:#888;margin-bottom:4px">请另一台设备打开「扫码导入」扫描此二维码</p>
+<p id="qrSizeInfo" style="font-size:12px;color:#aaa;margin-bottom:2px"></p>
+<p id="qrDateRangeInfo" style="font-size:13px;color:#888;margin-bottom:8px"></p>
+<div id="qrCodeContainer"></div><div class="modal-actions"><button class="btn-cancel" id="qrExportCloseBtn">关闭</button></div>
+</div>
+</div>
+<div id="qrScanModal" class="modal-overlay hidden">
+<div class="modal-box">
+<p style="font-weight:600;font-size:16px;margin-bottom:12px">扫码导入</p>
+<div id="qrScannerContainer"></div><div class="modal-actions"><button class="btn-cancel" id="qrScanCancelBtn">取消</button></div>
+</div>
+</div>
+<div id="scanErrorModal" class="modal-overlay hidden">
+<div class="modal-box">
+<p style="font-weight:600;font-size:16px;margin-bottom:12px">提示</p>
+<p id="scanErrorMsg" style="margin-bottom:16px"></p>
+<div class="modal-actions">
+<button class="btn-primary" id="scanErrorOkBtn">好的</button>
+</div>
+</div>
+</div>
+<div id="photoScanErrorModal" class="modal-overlay hidden">
+<div class="modal-box">
+<p style="font-weight:600;font-size:16px;margin-bottom:12px">提示</p>
+<p id="photoScanErrorMsg" style="margin-bottom:16px"></p>
+<div class="modal-actions">
+<button class="btn-primary" id="photoScanRetryBtn">重新拍照</button>
+<button class="btn-cancel" id="photoScanBackBtn">返回</button>
+</div>
+</div>
+</div>
+<div id="desktopScanEmptyModal" class="modal-overlay hidden">
+<div class="modal-box">
+<p style="font-weight:600;font-size:16px;margin-bottom:12px">提示</p>
+<p id="desktopScanEmptyMsg" style="margin-bottom:16px">扫到了二维码但没读出内容，试试调整角度或距离再扫一次吧</p>
+<div class="modal-actions">
+<button class="btn-primary" id="desktopScanRetryBtn">重新扫描</button>
+<button class="btn-cancel" id="desktopScanBackBtn">返回</button>
+</div>
+</div>
+</div>
+<div id="qrGuideModal" class="modal-overlay hidden">
+<div class="modal-box">
+<p style="font-weight:600;font-size:16px;margin-bottom:12px">扫码导入</p>
+<p style="margin-bottom:16px">手机端靠拍照识别二维码，马上打开相机，对准拍一张就好啦</p>
+<div class="modal-actions">
+<button class="btn-cancel" id="qrGuideCancelBtn">取消</button>
+<button class="btn-primary" id="qrGuideStartBtn">开始拍照</button>
+</div>
+</div>
+</div>
+<div id="qrCancelModal" class="modal-overlay hidden">
+<div class="modal-box">
+<p style="font-weight:600;font-size:16px;margin-bottom:12px">提示</p>
+<p style="margin-bottom:16px">没有拍照片，要重新来吗？</p>
+<div class="modal-actions">
+<button class="btn-cancel" id="qrCancelNoBtn">不了</button>
+<button class="btn-primary" id="qrCancelRetryBtn">重新拍照</button>
+</div>
+</div>
+</div>
+<div id="exportNotifyModal" class="modal-overlay hidden">
+<div class="modal-box">
+<p style="font-weight:600;font-size:16px;margin-bottom:12px">提示</p>
+<p id="exportNotifyMsg" style="margin-bottom:16px"></p>
+<div class="modal-actions">
+<button class="btn-primary" id="exportNotifyOkBtn">好的</button>
+</div>
+</div>
+</div>
+<div id="importGuideModal" class="modal-overlay hidden">
+<div class="modal-box">
+<p style="font-weight:600;font-size:16px;margin-bottom:12px">提示</p>
+<p style="margin-bottom:16px">请选择之前导出的 .json 备份文件，数据将以融合方式合并，不会覆盖您现有的习惯和打卡记录。</p>
+<div class="modal-actions">
+<button class="btn-primary" id="importGuideOkBtn">好的</button>
+</div>
+</div>
+</div>
+<div id="manualModal" class="modal-overlay hidden">
+<div class="modal-box">
+<p style="font-weight:600;font-size:16px;margin-bottom:16px">手动文件传输</p>
+<button class="modal-full-btn btn-primary" id="manualExportBtn" style="margin-bottom:8px">📤 导出 .json</button>
+<input type="file" id="manualFileInput" accept=".json" style="display:none">
+<button class="modal-full-btn btn-primary" id="manualImportBtn" style="margin-bottom:0">📥 导入 .json</button>
+</div>
+</div>
+<div id="importConfirmModal" class="modal-overlay hidden">
+<div class="modal-box">
+<p style="font-weight:600;font-size:16px;margin-bottom:12px">提示</p>
+<p style="margin-bottom:16px">即将从此备份中恢复您的习惯和打卡记录，数据会以融合方式合并，不会覆盖已有内容。</p>
+<p id="importConfirmDetail" style="font-size:13px;color:#888;margin-bottom:4px"></p>
+<div class="modal-actions">
+<button class="btn-cancel" id="importCancelBtn">取消</button>
+<button class="btn-primary" id="importConfirmBtn">融合导入</button>
+</div>
+</div>
+</div>
+<div id="qrLoadingModal" class="loading-overlay hidden"><div class="loading-text">🔍 正在解析二维码...</div></div>
 <script>
-(function() {
-  'use strict';
+(function(){
+"use strict";
+var SK="habitTracker",QC=2800,WD=["星期日","星期一","星期二","星期三","星期四","星期五","星期六"];
+var D,cy,cm,dti=null,dta=null,idm=false,ism=false,si=null,qsi=null,qp=false;
 
-  var STORAGE_KEY = 'habitTracker';
-  var weekdays = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
+/* Data */
+function ld(){
+var r=localStorage.getItem(SK);if(r){try{D=JSON.parse(r)}catch(e){D=null}}
+if(!D||typeof D!=="object")D={habits:[],records:{},deletedHabitIds:[]};
+if(!D.habits)D.habits=[];if(!D.records)D.records={};if(!D.deletedHabitIds)D.deletedHabitIds=[];
+Object.keys(D.records).forEach(function(k){var r=D.records[k];if(!r.habits)r.habits=[];if(!r.completed)r.completed=[];if(!r.hidden)r.hidden=[]});
+sv()
+}
+function sv(){for(;;){try{localStorage.setItem(SK,JSON.stringify(D));return}catch(e){if(!((e.name==="QuotaExceededError")||(e.name==="DOMException"&&(e.message||"").toLowerCase().indexOf("quota")!==-1)))throw e;var ks=Object.keys(D.records).sort();if(ks.length===0)throw e;var td=gts(),d=new Date(td+"T00:00:00");var cm=new Date(d.getFullYear(),d.getMonth()-1,d.getDate());var cs=cm.getFullYear()+"-"+(cm.getMonth()+1<10?"0"+(cm.getMonth()+1):""+(cm.getMonth()+1))+"-"+(cm.getDate()<10?"0"+cm.getDate():""+cm.getDate());var ar=true;for(var i=0;i<ks.length;i++){if(ks[i]<cs){ar=false;break}}if(ar){if(ks.length<=1)throw e;Object.keys(D.records).forEach(function(k){if(k!==td)delete D.records[k]})}else{delete D.records[ks[0]]}}}}
+function gid(){return crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
+function gts(){var d=new Date(),y=d.getFullYear(),m=(d.getMonth()+1<10?"0"+(d.getMonth()+1):""+(d.getMonth()+1)),dd=(d.getDate()<10?"0"+d.getDate():""+d.getDate());return y+"-"+m+"-"+dd}
+function gtr(){var t=gts();if(!D.records[t]){D.records[t]={habits:[],completed:[],hidden:[]};snap()}return D.records[t]}
+function snap(){var r=gtr(),t=gts();r.habits=D.habits.filter(function(h){if(h.isDaily)return r.hidden.indexOf(h.id)===-1;return h.createdAt===t&&r.hidden.indexOf(h.id)===-1}).map(function(h){return{id:h.id,name:h.name}})}
+function gvh(){var t=gts(),r=gtr();return D.habits.filter(function(h){if(h.isDaily)return r.hidden.indexOf(h.id)===-1;return h.createdAt===t&&r.hidden.indexOf(h.id)===-1}).sort(function(a,b){return(a.order!==undefined?a.order:0)-(b.order!==undefined?b.order:0)})}
+function ict(id){var r=gtr();for(var i=0;i<r.completed.length;i++){if(r.completed[i].id===id)return true}return false}
+function ehs(s){var d=document.createElement("div");d.textContent=s;return d.innerHTML}
 
-  var data;
-  var calendarYear, calendarMonth;
-  var deleteTargetId = null;
-  var deleteAction = null;
-  var isDeleteMode = false;
+/* Render */
+function rm(){
+var n=new Date();document.getElementById("dateDisplay").textContent=(n.getMonth()+1)+"\u6708"+n.getDate()+"\u65e5 \u00b7 "+WD[n.getDay()];
+var v=gvh(),cc=0;for(var i=0;i<v.length;i++){if(ict(v[i].id))cc++}
+document.getElementById("progress").innerHTML="\u4eca\u65e5\u5b8c\u6210 <span class=\"num\">"+cc+"</span>/"+v.length;
+if(ism&&si){si.destroy();si=null}
+var l=document.getElementById("habitList");l.innerHTML="";
+for(var i=0;i<v.length;i++){
+var h=v[i],ck=ict(h.id),dv=document.createElement("div");
+dv.className="habit-item"+(ism?" sortable-active":"")+(ck?" completed":"");dv.dataset.id=h.id;
+var bdg=h.isDaily?'<span class="daily-badge">\u6bcf\u65e5</span>':"";
+dv.innerHTML=bdg+'<span class="drag-handle'+(ism?" show":"")+'">\u2630</span><span class="habit-name'+(ck?" checked":"")+'">'+ehs(h.name)+'</span><span class="habit-checkmark'+(ck?" show":"")+'">\u2713</span><span class="habit-delete-x'+(idm?" show":"")+'" data-id="'+h.id+'">\u00d7</span>';
+dv.addEventListener("click",(function(id,nm){return function(e){e.stopPropagation();th(id,nm)}})(h.id,h.name));
+var x=dv.querySelector(".habit-delete-x");if(x)x.addEventListener("click",(function(hh){return function(e){e.stopPropagation();sd(hh)}})(h));
+l.appendChild(dv)
+}
+if(ism&&!si&&v.length>1){iss()}
+document.getElementById("deleteModeBtn").className="header-btn"+(idm?" active-del":"");
+document.getElementById("sortToggleBtn").className="header-btn"+(ism?" active-sort":"");
+var mb=document.getElementById("modeBanner");if(idm){mb.className="mode-banner delete-mode show";document.getElementById("bannerIcon").textContent="\uD83D\uDDD1";document.getElementById("bannerTitle").textContent="\u5220\u9664\u6a21\u5f0f";document.getElementById("bannerHint").textContent="\u70b9\u51fb\u4e60\u60ef\u53f3\u4fa7\u7684 \u00d7 \u6309\u94ae\u5220\u9664\u8be5\u4e60\u60ef"}else if(ism){mb.className="mode-banner sort-mode show";document.getElementById("bannerIcon").textContent="\u2195";document.getElementById("bannerTitle").textContent="\u6392\u5e8f\u6a21\u5f0f";document.getElementById("bannerHint").textContent="\u6309\u4f4f\u4e60\u60ef\u5de6\u4fa7\u7684 \u2630 \u56fe\u6807\u62d6\u62fd\u6392\u5e8f"}else{mb.className="mode-banner"}
+}
 
-  // ---- Data ----
-  function loadData() {
-    var raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      try { data = JSON.parse(raw); } catch(e) {}
-    }
-    if (!data || typeof data !== 'object') {
-      data = { habits: [], records: {} };
-    }
-    if (!data.habits) data.habits = [];
-    if (!data.records) data.records = {};
-    Object.keys(data.records).forEach(function(k) {
-      var r = data.records[k];
-      if (!r.habits) r.habits = [];
-      if (!r.completed) r.completed = [];
-      if (!r.hidden) r.hidden = [];
-    });
-    saveData();
+/* Toggle */
+function th(id,nm){if(idm||ism)return;var r=gtr(),idx=-1;for(var i=0;i<r.completed.length;i++){if(r.completed[i].id===id){idx=i;break}}if(idx>=0)r.completed.splice(idx,1);else r.completed.push({id:id,name:nm});sv();rm()}
+
+/* Add */
+function sa(){document.getElementById("addStep1").classList.remove("hidden");document.getElementById("addStep2").classList.add("hidden");document.getElementById("addInput").value="";document.getElementById("addConfirmBtn").disabled=true;sm("addModal");setTimeout(function(){document.getElementById("addInput").focus()},150)}
+function oai(){document.getElementById("addConfirmBtn").disabled=document.getElementById("addInput").value.trim().length===0}
+function oac(){var n=document.getElementById("addInput").value.trim();if(!n)return;document.getElementById("addStep1").classList.add("hidden");document.getElementById("addStep2").classList.remove("hidden");document.getElementById("addModalText").textContent="\u5c06\u300c"+n+"\u300d\u6dfb\u52a0\u5230\uff1f"}
+function ca(id){hm("addModal");var n=document.getElementById("addInput").value.trim();if(!n)return;var h={id:gid(),name:n,createdAt:gts(),order:D.habits.length,isDaily:id};D.habits.push(h);snap();sv();rm()}
+
+/* Delete */
+function edm(){if(ism)tsm();if(idm)exdm();else idm=true;rm()}
+function exdm(){if(idm){idm=false;rm()}}
+function sd(h){if(h.isDaily){document.getElementById("deleteChoiceText").textContent="\u8981\u5982\u4f55\u5220\u9664\u300c"+h.name+"\u300d\uff1f";dti=h.id;sm("deleteChoiceModal")}else{document.getElementById("confirmText").textContent="\u786e\u5b9a\u8981\u5220\u9664\u300c"+h.name+"\u300d\u5417\uff1f";dti=h.id;dta="permanent";sm("confirmModal")}}
+function exd(){hm("confirmModal");hm("deleteChoiceModal");if(!dti)return;var r=gtr();if(dta==="today"){if(r.hidden.indexOf(dti)===-1)r.hidden.push(dti);snap()}else if(dta==="permanent"){D.habits=D.habits.filter(function(h){return h.id!==dti});if(D.deletedHabitIds.indexOf(dti)===-1)D.deletedHabitIds.push(dti);r.habits=r.habits.filter(function(h){return h.id!==dti});r.completed=r.completed.filter(function(c){return c.id!==dti});var hi=r.hidden.indexOf(dti);if(hi!==-1)r.hidden.splice(hi,1);snap()}sv();dti=null;dta=null;rm()}
+
+/* Sort */
+function tsm(){if(idm)exdm();ism=!ism;if(!ism&&si){si.destroy();si=null}rm()}
+function iss(){var l=document.getElementById("habitList");if(!l)return;if(si){si.destroy();si=null}si=Sortable.create(l,{handle:".drag-handle",forceFallback:true,chosenClass:"dragging",animation:0,direction:"vertical",ghostClass:"sortable-fallback",onEnd:function(){var its=l.querySelectorAll(".habit-item");for(var i=0;i<its.length;i++){for(var j=0;j<D.habits.length;j++){if(D.habits[j].id===its[i].dataset.id){D.habits[j].order=i;break}}}snap();sv();rm()}})}
+
+/* Modal helpers */
+function sm(id){document.getElementById(id).classList.remove("hidden")}
+function hm(id){document.getElementById(id).classList.add("hidden")}
+
+/* Calendar */
+function oh(){var n=new Date();cy=n.getFullYear();cm=n.getMonth();document.getElementById("mainView").classList.add("hidden");document.getElementById("historyView").classList.remove("hidden");rc()}
+function ch(){document.getElementById("historyView").classList.add("hidden");document.getElementById("mainView").classList.remove("hidden");rm()}
+function rc(){
+document.getElementById("monthLabel").textContent=cy+"\u5e74 "+(cm+1)+"\u6708";
+var g=document.getElementById("calendarGrid");g.innerHTML="";
+["\u65e5","\u4e00","\u4e8c","\u4e09","\u56db","\u4e94","\u516d"].forEach(function(d){var e=document.createElement("div");e.className="weekday";e.textContent=d;g.appendChild(e)});
+var fd=new Date(cy,cm,1).getDay(),dim=new Date(cy,cm+1,0).getDate(),dip=new Date(cy,cm,0).getDate();
+for(var i=fd-1;i>=0;i--){var e=document.createElement("div");e.className="day-cell other-month";e.textContent=dip-i;g.appendChild(e)}
+for(var d=1;d<=dim;d++){
+var ds=cy+"-"+(cm+1<10?"0"+(cm+1):""+(cm+1))+"-"+(d<10?"0"+d:""+d),rec=D.records[ds],hr=rec&&rec.habits&&rec.habits.length>0;
+(function(ds,d,hr){var e=document.createElement("div");e.className="day-cell has-record"+(ds===gts()?" today":"");if(hr){var ts=gts(),dh=ds===ts?rec.habits.filter(function(h){return D.deletedHabitIds.indexOf(h.id)===-1}):rec.habits,dc=rec.completed.filter(function(c){return dh.some(function(h){return h.id===c.id})});e.innerHTML=d+'<span class="dot '+(dc.length>0?"green":"gray")+'"></span>'}else{e.textContent=d}e.addEventListener("click",function(){sdd(ds)});g.appendChild(e)})(ds,d,hr)
+}
+var rem=(7-((fd+dim)%7))%7;for(var d=1;d<=rem;d++){var e=document.createElement("div");e.className="day-cell other-month";e.textContent=d;g.appendChild(e)}
+}
+
+function sdd(ds){var rec=D.records[ds];var d=new Date(ds+"T00:00:00");document.getElementById("detailDate").textContent=(d.getMonth()+1)+"月"+d.getDate()+"日 · "+WD[d.getDay()];var l=document.getElementById("detailList");l.innerHTML="";var td=gts();if(ds>td){var ms=["🔮 这一天还未到来，到时候记得打卡哦","🔮 好日子还在后头呢","🔮 时间还没走到这里，别急","🔮 未来的一页，等你来书写","🔮 时间会带你走到那里","🔮 你所期待的，终将如约而至"];var it=document.createElement("div");it.className="detail-item";it.innerHTML='<span style="color:#999;font-size:14px;font-family:LXGW WenKai,KaiTi,STKaiti,serif">'+ms[Math.floor(Math.random()*ms.length)]+'</span>';l.appendChild(it)}else if(ds===td){var ms=["⏳ 今天还没结束，回头再来看看吧","⏳ 今天还在进行中，去完成更多习惯吧","⏳ 今天的进度条还在加载中","⏳ 这一天的故事，还没写到结尾","⏳ 太阳还没落山，不着急","⏳ 别急，按自己的节奏来"];var it=document.createElement("div");it.className="detail-item";it.innerHTML='<span style="color:#999;font-size:14px;font-family:LXGW WenKai,KaiTi,STKaiti,serif">'+ms[Math.floor(Math.random()*ms.length)]+'</span>';l.appendChild(it)}else if(rec&&rec.habits&&rec.habits.length>0){rec.habits.forEach(function(h){var done=false;for(var i=0;i<rec.completed.length;i++){if(rec.completed[i].id===h.id){done=true;break}}var it=document.createElement("div");it.className="detail-item"+(done?"":" undone");it.innerHTML='<span class="detail-circle">'+(done?"●":"○")+'</span> '+ehs(h.name);l.appendChild(it)});var ms=["💪 每一点努力，都值得被记住","💪 这是你认真走过的日子","💪 记录于此，不负时光","💪 认真生活的痕迹，都在这里","💪 回头看，你已经走了很远","💪 不负今日，不惧将来"];var ft=document.createElement("div");ft.className="detail-item";ft.innerHTML='<span style="color:#999;font-size:13px;font-family:LXGW WenKai,KaiTi,STKaiti,serif">'+ms[Math.floor(Math.random()*ms.length)]+'</span>';l.appendChild(ft)}else{var ms=["🍃 这一天没有留下记录，但每一天都值得珍惜","🍃 风过无痕，但这一天确实存在过","🍃 有些日子平淡，却也真实","🍃 没有记录，不代表没有意义","🍃 空白也是一种留白","🍃 那一天安安静静地过去了"];var it=document.createElement("div");it.className="detail-item";it.innerHTML='<span style="color:#999;font-size:14px;font-family:LXGW WenKai,KaiTi,STKaiti,serif">'+ms[Math.floor(Math.random()*ms.length)]+'</span>';l.appendChild(it)}sm("detailModal")}
+/* QR */
+function cq(o){return LZString.compressToBase64(JSON.stringify(o))}
+function dq(s){try{var j=LZString.decompressFromBase64(s);if(!j)return null;return JSON.parse(j)}catch(e){return null}}
+function tf(o,m){var dates=Object.keys(o.records).sort(),res=JSON.parse(JSON.stringify(o)),cp=cq(res),idx=0;while(cp.length>m&&idx<dates.length){delete res.records[dates[idx]];idx++;cp=cq(res)}return res}
+
+function sqe(){
+  var fd=Object.keys(D.records).length;
+  var cr=(function(){if(fd===0)return JSON.parse(JSON.stringify(D));if(cq(D).length<=QC)return D;return tf(D,QC)})();
+  var cp=cq(cr);
+  var h=document.getElementById("qrExportHint");
+  var ds=document.getElementById("qrDateRangeInfo");
+  var sz=document.getElementById("qrSizeInfo");
+  if(cp.length>QC){
+    h.textContent="二维码暂时存不下这么多，试试「导出 .json」备份更完整";if(ds)ds.textContent="";if(sz)sz.textContent="";sm("qrShowModal");return
   }
-
-  function saveData() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  var ed=Object.keys(cr.records).length;
+  var dk=Object.keys(cr.records).sort();
+  if(sz)sz.textContent="二维码已用 "+cp.length+" / "+QC+" 字符";
+  if(ed>0){
+    var f=dk[0],l=dk[dk.length-1];
+    if(ds)ds.textContent="记录了 "+f+" ~ "+l;
+    h.textContent=ed<fd?
+      "二维码空间有限，"+f+" 之前的记录建议用「导出 .json」完整备份":
+      "请另一台设备打开「扫码导入」扫描此二维码"
+  }else{
+    if(ds)ds.textContent="";h.textContent="请另一台设备打开「扫码导入」扫描此二维码"
   }
-
-  function generateId() {
-    return crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2,8);
-  }
-
-  function getTodayStr() {
-    var d = new Date();
-    var y = d.getFullYear();
-    var m = (d.getMonth() + 1 < 10 ? '0' + (d.getMonth() + 1) : '' + (d.getMonth() + 1));
-    var day = (d.getDate() < 10 ? '0' + d.getDate() : '' + d.getDate());
-    return y + '-' + m + '-' + day;
-  }
-
-  function getTodayRecord() {
-    var t = getTodayStr();
-    if (!data.records[t]) {
-      data.records[t] = { habits: [], completed: [], hidden: [] };
-      snapshotToday();
-    }
-    return data.records[t];
-  }
-
-  function snapshotToday() {
-    var rec = getTodayRecord();
-    var today = getTodayStr();
-    var visible = data.habits.filter(function(h) {
-      if (h.isDaily) return !rec.hidden.includes(h.id);
-      return h.createdAt === today && !rec.hidden.includes(h.id);
-    });
-    rec.habits = visible.map(function(h) { return { id: h.id, name: h.name }; });
-  }
-
-  function getVisibleHabits() {
-    var today = getTodayStr();
-    var rec = getTodayRecord();
-    return data.habits
-      .filter(function(h) {
-        if (h.isDaily) return !rec.hidden.includes(h.id);
-        return h.createdAt === today && !rec.hidden.includes(h.id);
-      })
-      .sort(function(a, b) { return (a.order ?? 0) - (b.order ?? 0); });
-  }
-
-  function isCompletedToday(habitId) {
-    var rec = getTodayRecord();
-    for (var i = 0; i < rec.completed.length; i++) {
-      if (rec.completed[i].id === habitId) return true;
-    }
-    return false;
-  }
-
-  // ---- Render Main ----
-  function renderMain() {
-    var now = new Date();
-    var month = now.getMonth() + 1;
-    var day = now.getDate();
-    var wd = weekdays[now.getDay()];
-    document.getElementById('dateDisplay').textContent = month + '\u6708' + day + '\u65E5 \u00B7 ' + wd;
-
-    var visible = getVisibleHabits();
-    var completedCount = 0;
-    for (var i = 0; i < visible.length; i++) {
-      if (isCompletedToday(visible[i].id)) completedCount++;
-    }
-    document.getElementById('progress').innerHTML =
-      '\u4ECA\u65E5\u5B8C\u6210 <span class="num">' + completedCount + '</span>/' + visible.length;
-
-    var list = document.getElementById('habitList');
-    list.innerHTML = '';
-
-    for (var i = 0; i < visible.length; i++) {
-      var h = visible[i];
-      var checked = isCompletedToday(h.id);
-      var div = document.createElement('div');
-      div.className = 'habit-item';
-
-      var badgeHtml = '';
-      if (h.isDaily) {
-        badgeHtml = '<span class="daily-badge">\u6BCF\u65E5</span>';
-      }
-
-      div.innerHTML = badgeHtml +
-        '<span class="habit-circle' + (checked ? ' checked' : '') + '">' + (checked ? '\u25CF' : '\u25CB') + '</span>' +
-        '<span class="habit-name' + (checked ? ' checked' : '') + '">' + escapeHtml(h.name) + '</span>' +
-        '<span class="habit-checkmark' + (checked ? ' show' : '') + '">\u2713</span>' +
-        '<span class="habit-delete-x' + (isDeleteMode ? ' show' : '') + '" data-id="' + h.id + '">\u00D7</span>';
-
-      div.querySelector('.habit-circle').addEventListener('click', (function(id, name) {
-        return function(e) {
-          e.stopPropagation();
-          toggleHabit(id, name);
-        };
-      })(h.id, h.name));
-
-      var xEl = div.querySelector('.habit-delete-x');
-      if (xEl) {
-        xEl.addEventListener('click', (function(habit) {
-          return function(e) {
-            e.stopPropagation();
-            startDelete(habit);
-          };
-        })(h));
-      }
-
-      list.appendChild(div);
-    }
-
-    document.getElementById('deleteModeBtn').className = 'header-btn' + (isDeleteMode ? ' active-del' : '');
-  }
-
-  function escapeHtml(s) {
-    var d = document.createElement('div');
-    d.textContent = s;
-    return d.innerHTML;
-  }
-
-  // ---- Toggle ----
-  function toggleHabit(id, name) {
-    if (isDeleteMode) return;
-    var rec = getTodayRecord();
-    var idx = -1;
-    for (var i = 0; i < rec.completed.length; i++) {
-      if (rec.completed[i].id === id) { idx = i; break; }
-    }
-    if (idx >= 0) {
-      rec.completed.splice(idx, 1);
-    } else {
-      rec.completed.push({ id: id, name: name });
-    }
-    saveData();
-    renderMain();
-  }
-
-  // ---- Add ----
-  function startAdd() {
-    document.getElementById('addStep1').classList.remove('hidden');
-    document.getElementById('addStep2').classList.add('hidden');
-    document.getElementById('addInput').value = '';
-    document.getElementById('addConfirmBtn').disabled = true;
-    showModal('addModal');
-    setTimeout(function() { document.getElementById('addInput').focus(); }, 150);
-  }
-
-  function onAddInput() {
-    var val = document.getElementById('addInput').value.trim();
-    document.getElementById('addConfirmBtn').disabled = val.length === 0;
-  }
-
-  function onAddConfirm() {
-    var name = document.getElementById('addInput').value.trim();
-    if (!name) return;
-    document.getElementById('addStep1').classList.add('hidden');
-    document.getElementById('addStep2').classList.remove('hidden');
-    document.getElementById('addModalText').textContent = '\u5C06\u300C' + name + '\u300D\u6DFB\u52A0\u5230\uFF1F';
-  }
-
-  function confirmAdd(isDaily) {
-    hideModal('addModal');
-    var name = document.getElementById('addInput').value.trim();
-    if (!name) return;
-
-    var habit = {
-      id: generateId(),
-      name: name,
-      createdAt: getTodayStr(),
-      order: data.habits.length,
-      isDaily: isDaily
-    };
-    data.habits.push(habit);
-    snapshotToday();
-    saveData();
-    renderMain();
-  }
-
-  // ---- Delete mode ----
-  function enterDeleteMode() {
-    isDeleteMode = true;
-    renderMain();
-  }
-
-  function exitDeleteMode() {
-    if (isDeleteMode) {
-      isDeleteMode = false;
-      renderMain();
-    }
-  }
-
-  function startDelete(habit) {
-    if (habit.isDaily) {
-      document.getElementById('deleteChoiceText').textContent = '\u8981\u5982\u4F55\u5220\u9664\u300C' + habit.name + '\u300D\uFF1F';
-      deleteTargetId = habit.id;
-      showModal('deleteChoiceModal');
-    } else {
-      document.getElementById('confirmText').textContent = '\u786E\u5B9A\u8981\u5220\u9664\u300C' + habit.name + '\u300D\u5417\uFF1F';
-      deleteTargetId = habit.id;
-      deleteAction = 'permanent';
-      showModal('confirmModal');
-    }
-  }
-
-  function executeDelete() {
-    hideModal('confirmModal');
-    hideModal('deleteChoiceModal');
-    if (!deleteTargetId) return;
-
-    if (deleteAction === 'today') {
-      var rec = getTodayRecord();
-      if (rec.hidden.indexOf(deleteTargetId) === -1) {
-        rec.hidden.push(deleteTargetId);
-      }
-      snapshotToday();
-    } else if (deleteAction === 'permanent') {
-      data.habits = data.habits.filter(function(h) { return h.id !== deleteTargetId; });
-      snapshotToday();
-    }
-    saveData();
-    deleteTargetId = null;
-    deleteAction = null;
-    renderMain();
-  }
-
-  // ---- Move / Reorder ----
-  function openMoveModal() {
-    var allHabits = getVisibleHabits();
-    var list = document.getElementById('moveModalList');
-    list.innerHTML = '';
-
-    for (var i = 0; i < allHabits.length; i++) {
-      var h = allHabits[i];
-      var div = document.createElement('div');
-      div.className = 'move-item';
-      var input = document.createElement('input');
-      input.type = 'text';
-      input.className = 'move-input';
-      input.dataset.id = h.id;
-      input.maxLength = 3;
-      var nameSpan = document.createElement('span');
-      nameSpan.className = 'move-name';
-      nameSpan.textContent = (i + 1) + '. ' + h.name;
-      div.appendChild(input);
-      div.appendChild(nameSpan);
-      list.appendChild(div);
-    }
-
-    showModal('moveModal');
-    setTimeout(function() {
-      var firstInput = list.querySelector('.move-input');
-      if (firstInput) firstInput.focus();
-    }, 150);
-  }
-
-  function applyMoveOrder() {
-    var inputs = document.querySelectorAll('.move-input');
-    var marks = {};
-
-    for (var i = 0; i < inputs.length; i++) {
-      var inp = inputs[i];
-      var val = inp.value.trim();
-      if (val === '') continue;
-      var num = parseInt(val, 10);
-      if (isNaN(num) || num < 1) continue;
-      marks[inp.dataset.id] = num;
-    }
-
-    if (Object.keys(marks).length === 0) {
-      hideModal('moveModal');
-      return;
-    }
-
-    reorderByMarks(marks);
-    hideModal('moveModal');
-    snapshotToday();
-    saveData();
-    renderMain();
-  }
-
-  function reorderByMarks(marks) {
-    var n = data.habits.length;
-    var result = new Array(n).fill(null);
-    var filled = new Set();
-
-    // Group marked habits by target number
-    var groups = {};
-    for (var i = 0; i < data.habits.length; i++) {
-      var h = data.habits[i];
-      if (marks[h.id] !== undefined) {
-        var num = marks[h.id];
-        // Clamp number: >= 1, > n means end
-        if (num > n) num = n;
-        if (num < 1) num = 1;
-        if (!groups[num]) groups[num] = [];
-        groups[num].push(h);
-      }
-    }
-
-    var sortedNums = Object.keys(groups).map(function(s) { return parseInt(s, 10); }).sort(function(a, b) { return a - b; });
-
-    // Place groups
-    for (var gi = 0; gi < sortedNums.length; gi++) {
-      var num = sortedNums[gi];
-      var group = groups[num];
-      var pos = num - 1; // 0-indexed
-      if (pos >= n) pos = n - 1;
-      if (pos < 0) pos = 0;
-
-      for (var gj = 0; gj < group.length; gj++) {
-        while (filled.has(pos) && pos < n) {
-          pos++;
-        }
-        if (pos < n) {
-          result[pos] = group[gj];
-          filled.add(pos);
-          pos++;
-        }
-      }
-    }
-
-    // Fill unmarked into remaining slots
-    var unmarked = [];
-    for (var i = 0; i < data.habits.length; i++) {
-      if (marks[data.habits[i].id] === undefined) {
-        unmarked.push(data.habits[i]);
-      }
-    }
-    var ui = 0;
-    for (var i = 0; i < n; i++) {
-      if (result[i] === null) {
-        result[i] = unmarked[ui];
-        ui++;
-      }
-    }
-
-    // Update order values
-    for (var i = 0; i < n; i++) {
-      result[i].order = i;
-    }
-  }
-
-  // ---- Modal Helpers ----
-  function showModal(id) {
-    document.getElementById(id).classList.remove('hidden');
-  }
-  function hideModal(id) {
-    document.getElementById(id).classList.add('hidden');
-  }
-
-  // ---- Calendar / History ----
-  function openHistory() {
-    var now = new Date();
-    calendarYear = now.getFullYear();
-    calendarMonth = now.getMonth();
-    document.getElementById('mainView').classList.add('hidden');
-    document.getElementById('historyView').classList.remove('hidden');
-    renderCalendar();
-  }
-
-  function closeHistory() {
-    document.getElementById('historyView').classList.add('hidden');
-    document.getElementById('mainView').classList.remove('hidden');
-    renderMain();
-  }
-
-  function renderCalendar() {
-    document.getElementById('monthLabel').textContent = calendarYear + '\u5E74 ' + (calendarMonth + 1) + '\u6708';
-
-    var grid = document.getElementById('calendarGrid');
-    grid.innerHTML = '';
-    var daysOfWeek = ['\u65E5','\u4E00','\u4E8C','\u4E09','\u56DB','\u4E94','\u516D'];
-    daysOfWeek.forEach(function(d) {
-      var el = document.createElement('div');
-      el.className = 'weekday';
-      el.textContent = d;
-      grid.appendChild(el);
-    });
-
-    var firstDay = new Date(calendarYear, calendarMonth, 1).getDay();
-    var daysInMonth = new Date(calendarYear, calendarMonth + 1, 0).getDate();
-    var daysInPrevMonth = new Date(calendarYear, calendarMonth, 0).getDate();
-
-    for (var i = firstDay - 1; i >= 0; i--) {
-      var el = document.createElement('div');
-      el.className = 'day-cell other-month';
-      el.textContent = daysInPrevMonth - i;
-      grid.appendChild(el);
-    }
-
-    for (var d = 1; d <= daysInMonth; d++) {
-      var ds = calendarYear + '-' + (calendarMonth + 1 < 10 ? '0' + (calendarMonth + 1) : '' + (calendarMonth + 1)) + '-' + (d < 10 ? '0' + d : '' + d);
-      var rec = data.records[ds];
-      var hasRecord = rec && rec.habits && rec.habits.length > 0;
-      var hasCompleted = rec && rec.completed && rec.completed.length > 0;
-
-      (function(dateStr) {
-        var el = document.createElement('div');
-        el.className = 'day-cell' + (hasRecord ? ' has-record' : '');
-        if (hasRecord) {
-          el.innerHTML = d + '<span class="dot ' + (hasCompleted ? 'green' : 'gray') + '"></span>';
-          el.addEventListener('click', function() { showDayDetail(dateStr); });
-        } else {
-          el.textContent = d;
-        }
-        grid.appendChild(el);
-      })(ds);
-    }
-
-    var totalCells = firstDay + daysInMonth;
-    var remaining = (7 - (totalCells % 7)) % 7;
-    for (var d = 1; d <= remaining; d++) {
-      var el = document.createElement('div');
-      el.className = 'day-cell other-month';
-      el.textContent = d;
-      grid.appendChild(el);
-    }
-  }
-
-  function showDayDetail(dateStr) {
-    var rec = data.records[dateStr];
-    if (!rec || !rec.habits || rec.habits.length === 0) return;
-
-    var d = new Date(dateStr + 'T00:00:00');
-    var month = d.getMonth() + 1;
-    var day = d.getDate();
-    var wd = weekdays[d.getDay()];
-    document.getElementById('detailDate').textContent = month + '\u6708' + day + '\u65E5 \u00B7 ' + wd;
-
-    var list = document.getElementById('detailList');
-    list.innerHTML = '';
-    rec.habits.forEach(function(h) {
-      var done = false;
-      for (var i = 0; i < rec.completed.length; i++) {
-        if (rec.completed[i].id === h.id) { done = true; break; }
-      }
-      var item = document.createElement('div');
-      item.className = 'detail-item' + (done ? '' : ' undone');
-      item.innerHTML = '<span class="detail-circle">' + (done ? '\u25CF' : '\u25CB') + '</span> ' + escapeHtml(h.name);
-      list.appendChild(item);
-    });
-    showModal('detailModal');
-  }
-
-  // ---- Init ----
-  loadData();
- renderMain();
-
-  // ---- Settings Functions ----
-  function exportData() {
-    var todayStr = getTodayStr();
-    var dataStr = JSON.stringify(data, null, 2);
-    var blob = new Blob([dataStr], { type: 'application/json' });
-    var url = URL.createObjectURL(blob);
-    var a = document.createElement('a');
-    a.href = url;
-    a.download = '习惯打卡备份_' + todayStr + '.json';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  }
-
-  function showImportPicker() {
-    document.getElementById('importFileInput').click();
-  }
-
-  function handleImportFile(e) {
-    var file = e.target.files && e.target.files[0];
-    if (!file) return;
-    var reader = new FileReader();
-    reader.onload = function(ev) {
-      try {
-        var imported = JSON.parse(ev.target.result);
-        if (!imported.habits || !imported.records) {
-          alert('文件格式不正确，请选择正确的备份文件。');
-          return;
-        }
-        var hCount = imported.habits.length;
-        var rCount = Object.keys(imported.records).length;
-        document.getElementById('importConfirmDetail').textContent =
-          '将导入 ' + hCount + ' 个习惯，' + rCount + ' 天的打卡记录';
-        window._importData = imported;
-        showModal('importConfirmModal');
-      } catch(e) {
-        alert('文件解析失败，请检查文件是否完整。');
-      }
-    };
-    reader.readAsText(file);
-    e.target.value = '';
-  }
-
-  function executeImport() {
-    hideModal('importConfirmModal');
-    if (!window._importData) return;
-    data = window._importData;
-    window._importData = null;
-    saveData();
-    renderMain();
-    hideModal('settingsModal');
-  }
-
-  // ---- Event Bindings ----
-
-  // Add
-  document.getElementById('addBtn').addEventListener('click', startAdd);
-  document.getElementById('addInput').addEventListener('input', onAddInput);
-  document.getElementById('addInput').addEventListener('keydown', function(e) {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      if (!document.getElementById('addStep1').classList.contains('hidden')) {
-        onAddConfirm();
-      }
-    }
-  });
-  document.getElementById('addConfirmBtn').addEventListener('click', onAddConfirm);
-  document.getElementById('addTodayBtn').addEventListener('click', function() { confirmAdd(false); });
-  document.getElementById('addDailyBtn').addEventListener('click', function() { confirmAdd(true); });
-  document.getElementById('addModal').addEventListener('click', function(e) {
-    if (e.target === this) { hideModal('addModal'); }
-  });
-
-  // Delete mode
-  document.getElementById('deleteModeBtn').addEventListener('click', enterDeleteMode);
-
-  // Blank area exits delete mode
-  document.addEventListener('click', function(e) {
-    if (!isDeleteMode) return;
-    if (e.target.closest('#deleteModeBtn')) return;
-    if (e.target.closest('.habit-item') || e.target.closest('.modal-overlay')) return;
-    exitDeleteMode();
-  });
-
-  // Move / Reorder
-  document.getElementById('moveModeBtn').addEventListener('click', openMoveModal);
-  document.getElementById('moveConfirmBtn').addEventListener('click', applyMoveOrder);
-  document.getElementById('moveCancelBtn').addEventListener('click', function() { hideModal('moveModal'); });
-  document.getElementById('moveModal').addEventListener('click', function(e) {
-    if (e.target === this) hideModal('moveModal');
-  });
-
-  // Delete choice
-  document.getElementById('delTodayBtn').addEventListener('click', function() {
-    hideModal('deleteChoiceModal');
-    deleteAction = 'today';
-    var habit = null;
-    for (var i = 0; i < data.habits.length; i++) {
-      if (data.habits[i].id === deleteTargetId) { habit = data.habits[i]; break; }
-    }
-    document.getElementById('confirmText').textContent = '\u786E\u5B9A\u4ECA\u5929\u4E0D\u663E\u793A\u300C' + (habit ? habit.name : '') + '\u300D\u5417\uFF1F';
-    showModal('confirmModal');
-  });
-  document.getElementById('delPermanentBtn').addEventListener('click', function() {
-    hideModal('deleteChoiceModal');
-    deleteAction = 'permanent';
-    var habit = null;
-    for (var i = 0; i < data.habits.length; i++) {
-      if (data.habits[i].id === deleteTargetId) { habit = data.habits[i]; break; }
-    }
-    document.getElementById('confirmText').textContent = '\u786E\u5B9A\u8981\u6C38\u4E45\u5220\u9664\u300C' + (habit ? habit.name : '') + '\u300D\u5417\uFF1F';
-    showModal('confirmModal');
-  });
-
-  document.getElementById('confirmBtn').addEventListener('click', executeDelete);
-  document.getElementById('cancelBtn').addEventListener('click', function() {
-    hideModal('confirmModal');
-    hideModal('deleteChoiceModal');
-    deleteTargetId = null;
-    deleteAction = null;
-  });
-
-  // History
-  document.getElementById('historyBtn').addEventListener('click', openHistory);
-  document.getElementById('backBtn').addEventListener('click', closeHistory);
-  document.getElementById('prevMonthBtn').addEventListener('click', function() {
-    calendarMonth--;
-    if (calendarMonth < 0) { calendarMonth = 11; calendarYear--; }
-    renderCalendar();
-  });
-  document.getElementById('nextMonthBtn').addEventListener('click', function() {
-    calendarMonth++;
-    if (calendarMonth > 11) { calendarMonth = 0; calendarYear++; }
-    renderCalendar();
-  });
-
-  document.getElementById('closeDetailBtn').addEventListener('click', function() { hideModal('detailModal'); });
-  document.getElementById('detailModal').addEventListener('click', function(e) {
-    if (e.target === this) hideModal('detailModal');
-  });
-
-  document.getElementById('deleteChoiceModal').addEventListener('click', function(e) {
-    if (e.target === this) { hideModal('deleteChoiceModal'); deleteTargetId = null; }
-  });
-  document.getElementById('confirmModal').addEventListener('click', function(e) {
-    if (e.target === this) { hideModal('confirmModal'); deleteTargetId = null; deleteAction = null; }
-  });
-
-  // Settings Events
-  document.getElementById('settingsBtn').addEventListener('click', function() {
-    showModal('settingsModal');
-  });
-  document.getElementById('closeSettingsBtn').addEventListener('click', function() {
-    hideModal('settingsModal');
-  });
-  document.getElementById('settingsModal').addEventListener('click', function(e) {
-    if (e.target === this) hideModal('settingsModal');
-  });
-  document.getElementById('exportBtn').addEventListener('click', exportData);
-  document.getElementById('importBtn').addEventListener('click', showImportPicker);
-  document.getElementById('importFileInput').addEventListener('change', handleImportFile);
-  document.getElementById('importConfirmBtn').addEventListener('click', executeImport);
-  document.getElementById('importCancelBtn').addEventListener('click', function() {
-    hideModal('importConfirmModal');
-    window._importData = null;
-  });
-  document.getElementById('importConfirmModal').addEventListener('click', function(e) {
-    if (e.target === this) { hideModal('importConfirmModal'); window._importData = null; }
-  });
-
-  document.addEventListener('visibilitychange', function() {
-    if (!document.hidden && document.getElementById('historyView').classList.contains('hidden')) {
-      renderMain();
-    }
-  });
+  var c=document.getElementById("qrCodeContainer");c.innerHTML="";sm("qrShowModal");new QRCode(c,{text:cp,width:200,height:200,correctLevel:QRCode.CorrectLevel.M})
+}
+
+function sqi(){var isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>2);var isAndroid=/Android/.test(navigator.userAgent);if(isIOS||isAndroid){sm("qrGuideModal");return}sm("qrScanModal");var c=document.getElementById("qrScannerContainer");c.innerHTML="";try{qsi=new Html5Qrcode("qrScannerContainer");var inst=qsi;qp=true;var handled=false;qsi.start({facingMode:"environment"},{fps:10,qrbox:{width:250,height:250}},function(t){if(qsi){var scanner=qsi;qsi=null;hm("qrScanModal");if(!t){scanner.stop().then(function(){scanner.clear()}).catch(function(){});document.getElementById("desktopScanEmptyMsg").textContent="扫到了二维码但没读出内容，试试调整角度或距离再扫一次吧";sm("desktopScanEmptyModal");return}handled=true;oqs(t);scanner.stop().then(function(){scanner.clear()}).catch(function(){})}},function(){}).then(function(){if(handled)return;qp=false;if(!qsi){inst.stop();inst.clear()}}).catch(function(e){if(handled)return;qp=false;if(!qsi)return;hm("qrScanModal");document.getElementById("scanErrorMsg").textContent="摄像头未能启动，可能是权限未开启。请用下方「手动文件传输」导入数据吧";sm("scanErrorModal");qsi=null})}catch(e){hm("qrScanModal");document.getElementById("scanErrorMsg").textContent="摄像头未能启动，可能是权限未开启。请用下方「手动文件传输」导入数据吧";sm("scanErrorModal")}}function oqs(t){var im=dq(t);if(!im){try{im=JSON.parse(t)}catch(e){document.getElementById("scanErrorMsg").textContent="这个二维码不是我们的数据备份，无法导入，请用我们提供的二维码再试一次吧";sm("scanErrorModal");return}}if(!im.habits||!im.records){document.getElementById("scanErrorMsg").textContent="这个二维码不是我们的数据备份，无法导入，请用我们提供的二维码再试一次吧";sm("scanErrorModal");return}document.getElementById("importConfirmDetail").textContent="\u5c06\u878d\u5408\u5bfc\u5165 "+im.habits.length+" \u4e2a\u4e60\u60ef\uff0c"+Object.keys(im.records).length+" \u5929\u7684\u6253\u5361\u8bb0\u5f55";window._id=im;sm("importConfirmModal")}
+function cqs(){try{if(qsi){var inst=qsi;qsi=null;if(!qp){inst.stop();inst.clear()}}}catch(e){}hm("qrScanModal")}
+
+/* Manual */
+function exd2(){var t=gts(),b=new Blob([JSON.stringify(D,null,2)],{type:"application/json"}),u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download="\u4e60\u60ef\u6253\u5361\u5907\u4efd_"+t+".json";document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(u);hm("manualModal");document.getElementById("exportNotifyMsg").textContent="\u300c\u4e60\u60ef\u6253\u5361\u5907\u4efd_"+t+".json\u300d\u5df2\u5f00\u59cb\u4e0b\u8f7d\uff0c\u60a8\u53ef\u4ee5\u5728\u6d4f\u89c8\u5668\u4e0b\u8f7d\u5217\u8868\u91cc\u627e\u5230\u5b83";sm("exportNotifyModal")}
+function sip(){hm("manualModal");sm("importGuideModal")}
+function hif(e){var f=e.target.files&&e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(ev){try{var im=JSON.parse(ev.target.result);if(!im.habits||!im.records){document.getElementById("scanErrorMsg").textContent="文件中缺少必要的数据字段，可能不是我们的备份文件，请确认选对了文件再试一次吧";sm("scanErrorModal");return}document.getElementById("importConfirmDetail").textContent="\u5c06\u878d\u5408\u5bfc\u5165 "+im.habits.length+" \u4e2a\u4e60\u60ef\uff0c"+Object.keys(im.records).length+" \u5929\u7684\u6253\u5361\u8bb0\u5f55";window._id=im;sm("importConfirmModal")}catch(e){document.getElementById("scanErrorMsg").textContent="这个文件不是 JSON 格式，我们只能导入 .json 文件，请重新选择再试一次吧";sm("scanErrorModal")}};r.readAsText(f);e.target.value=""}
+function ei(){hm("importConfirmModal");if(!window._id)return;mid(window._id);window._id=null}
+
+/* Merge */
+function mid(im){
+if(!D.deletedHabitIds)D.deletedHabitIds=[];if(!im.deletedHabitIds)im.deletedHabitIds=[];
+var md=D.deletedHabitIds.slice();im.deletedHabitIds.forEach(function(id){if(md.indexOf(id)===-1)md.push(id)});
+im.habits.forEach(function(ih){if(md.indexOf(ih.id)!==-1)return;var e=false;for(var i=0;i<D.habits.length;i++){if(D.habits[i].id===ih.id){e=true;break}}if(!e)D.habits.push(JSON.parse(JSON.stringify(ih)))});
+Object.keys(im.records).forEach(function(ds){if(!D.records[ds])D.records[ds]={habits:[],completed:[],hidden:[]};var lr=D.records[ds],ir=im.records[ds];ir.habits.forEach(function(h){var e=false;for(var i=0;i<lr.habits.length;i++){if(lr.habits[i].id===h.id){e=true;break}}if(!e)lr.habits.push(JSON.parse(JSON.stringify(h)))});ir.completed.forEach(function(c){var e=false;for(var i=0;i<lr.completed.length;i++){if(lr.completed[i].id===c.id){e=true;break}}if(!e)lr.completed.push(JSON.parse(JSON.stringify(c)))});ir.hidden.forEach(function(hi){if(lr.hidden.indexOf(hi)===-1)lr.hidden.push(hi)});if(ds===gts()){lr.habits=lr.habits.filter(function(h){return md.indexOf(h.id)===-1});lr.completed=lr.completed.filter(function(c){return md.indexOf(c.id)===-1})}});
+D.habits=D.habits.filter(function(h){return md.indexOf(h.id)===-1});
+D.deletedHabitIds=md;sv();rm()
+}
+function sps(){var input=document.createElement("input");input.type="file";input.accept="image/*";input.setAttribute("capture","environment");input.style.display="none";document.body.appendChild(input);var inputFocused=false;input.addEventListener("focus",function(){inputFocused=true});setTimeout(function(){if(input.parentNode)document.body.removeChild(input)},3000);input.onchange=function(e){var file=e.target.files&&e.target.files[0];inputFocused=true;if(input.parentNode)document.body.removeChild(input);if(!file){sm("qrCancelModal");return}var tempDiv=document.createElement("div");tempDiv.id="_qrPhotoScan";tempDiv.style.display="none";document.body.appendChild(tempDiv);var scanner=new Html5Qrcode("_qrPhotoScan");sm("qrLoadingModal");scanner.scanFile(file,true).then(function(text){hm("qrLoadingModal");scanner.clear();document.body.removeChild(tempDiv);if(!text){document.getElementById("photoScanErrorMsg").textContent="扫到了二维码但没读出内容，可能是照片不够清晰或二维码有遮挡，重新拍一张再试试吧";sm("photoScanErrorModal");return}oqs(text)}).catch(function(err){hm("qrLoadingModal");scanner.clear();document.body.removeChild(tempDiv);document.getElementById("photoScanErrorMsg").textContent="未能从照片中识别到二维码，请确保二维码清晰完整，或者试试用「手动文件传输」导入备份文件吧";sm("photoScanErrorModal")})};input.click()}
+/* Event bindings */
+document.addEventListener("DOMContentLoaded",function(){
+document.getElementById("addBtn").addEventListener("click",sa);
+var ai=document.getElementById("addInput");ai.addEventListener("input",oai);
+ai.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();if(!document.getElementById("addStep1").classList.contains("hidden"))oac()}});
+document.getElementById("addConfirmBtn").addEventListener("click",oac);
+document.getElementById("addTodayBtn").addEventListener("click",function(){ca(false)});
+document.getElementById("addDailyBtn").addEventListener("click",function(){ca(true)});
+document.getElementById("addModal").addEventListener("click",function(e){if(e.target===this)hm("addModal")});
+
+document.getElementById("deleteModeBtn").addEventListener("click",edm);
+document.addEventListener("click",function(e){if(!idm)return;if(e.target.closest("#deleteModeBtn")||e.target.closest(".habit-item")||e.target.closest(".modal-overlay"))return;exdm()});
+
+document.addEventListener("click",function(e){if(!ism)return;if(e.target.closest("#sortToggleBtn")||e.target.closest(".habit-item")||e.target.closest(".modal-overlay"))return;tsm()});
+document.getElementById("sortToggleBtn").addEventListener("click",tsm);
+
+document.getElementById("delTodayBtn").addEventListener("click",function(){hm("deleteChoiceModal");dta="today";var h=null;for(var i=0;i<D.habits.length;i++){if(D.habits[i].id===dti){h=D.habits[i];break}}document.getElementById("confirmText").textContent="\u786e\u5b9a\u4eca\u5929\u4e0d\u663e\u793a\u300c"+(h?h.name:"")+"\u300d\u5417\uff1f";sm("confirmModal")});
+document.getElementById("delPermanentBtn").addEventListener("click",function(){hm("deleteChoiceModal");dta="permanent";var h=null;for(var i=0;i<D.habits.length;i++){if(D.habits[i].id===dti){h=D.habits[i];break}}document.getElementById("confirmText").textContent="\u786e\u5b9a\u8981\u6c38\u4e45\u5220\u9664\u300c"+(h?h.name:"")+"\u300d\u5417\uff1f";sm("confirmModal")});
+document.getElementById("confirmBtn").addEventListener("click",exd);
+document.getElementById("cancelBtn").addEventListener("click",function(){hm("confirmModal");hm("deleteChoiceModal");dti=null;dta=null});
+document.getElementById("deleteChoiceModal").addEventListener("click",function(e){if(e.target===this){hm("deleteChoiceModal");dti=null}});
+document.getElementById("confirmModal").addEventListener("click",function(e){if(e.target===this){hm("confirmModal");dti=null;dta=null}});
+
+document.getElementById("historyBtn").addEventListener("click",oh);
+document.getElementById("backBtn").addEventListener("click",ch);
+document.getElementById("prevMonthBtn").addEventListener("click",function(){cm--;if(cm<0){cm=11;cy--}rc()});
+document.getElementById("nextMonthBtn").addEventListener("click",function(){cm++;if(cm>11){cm=0;cy++}rc()});
+document.getElementById("closeDetailBtn").addEventListener("click",function(){hm("detailModal")});
+document.getElementById("detailModal").addEventListener("click",function(e){if(e.target===this)hm("detailModal")});
+
+document.getElementById("migrationBtn").addEventListener("click",function(){sm("migrationModal")});
+document.getElementById("migrationModal").addEventListener("click",function(e){if(e.target===this)hm("migrationModal")});
+document.getElementById("qrExportBtn").addEventListener("click",function(){hm("migrationModal");sqe()});
+document.getElementById("qrShowModal").addEventListener("click",function(e){if(e.target===this)hm("qrShowModal")});document.getElementById("qrExportCloseBtn").addEventListener("click",function(){hm("qrShowModal")});
+document.getElementById("qrImportBtn").addEventListener("click",function(){hm("migrationModal");sqi()});
+document.getElementById("qrScanModal").addEventListener("click",function(e){if(e.target===this)cqs()});document.getElementById("qrScanCancelBtn").addEventListener("click",function(){cqs()});
+document.getElementById("scanErrorModal").addEventListener("click",function(e){if(e.target===this)hm("scanErrorModal")});
+document.getElementById("scanErrorOkBtn").addEventListener("click",function(){hm("scanErrorModal")});document.getElementById("desktopScanEmptyModal").addEventListener("click",function(e){if(e.target===this)hm("desktopScanEmptyModal")});document.getElementById("desktopScanRetryBtn").addEventListener("click",function(){hm("desktopScanEmptyModal");sqi()});document.getElementById("desktopScanBackBtn").addEventListener("click",function(){hm("desktopScanEmptyModal");sm("migrationModal")});document.getElementById("photoScanErrorModal").addEventListener("click",function(e){if(e.target===this)hm("photoScanErrorModal")});document.getElementById("photoScanRetryBtn").addEventListener("click",function(){hm("photoScanErrorModal");sps()});document.getElementById("photoScanBackBtn").addEventListener("click",function(){hm("photoScanErrorModal");sm("migrationModal")});
+document.getElementById("qrGuideModal").addEventListener("click",function(e){if(e.target===this)hm("qrGuideModal")});
+document.getElementById("qrGuideCancelBtn").addEventListener("click",function(){hm("qrGuideModal")});
+document.getElementById("qrGuideStartBtn").addEventListener("click",function(){hm("qrGuideModal");sps()});
+document.getElementById("qrCancelModal").addEventListener("click",function(e){if(e.target===this)hm("qrCancelModal")});
+document.getElementById("qrCancelNoBtn").addEventListener("click",function(){hm("qrCancelModal")});
+document.getElementById("qrCancelRetryBtn").addEventListener("click",function(){hm("qrCancelModal");sps()});
+document.getElementById("exportNotifyOkBtn").addEventListener("click",function(){hm("exportNotifyModal")});document.getElementById("exportNotifyModal").addEventListener("click",function(e){if(e.target===this)hm("exportNotifyModal")});document.getElementById("importGuideOkBtn").addEventListener("click",function(){hm("importGuideModal");document.getElementById("manualFileInput").click()});document.getElementById("importGuideModal").addEventListener("click",function(e){if(e.target===this)hm("importGuideModal")});
+document.getElementById("manualLink").addEventListener("click",function(e){e.preventDefault();hm("migrationModal");sm("manualModal")});
+document.getElementById("manualModal").addEventListener("click",function(e){if(e.target===this)hm("manualModal")});
+document.getElementById("manualExportBtn").addEventListener("click",exd2);
+document.getElementById("manualImportBtn").addEventListener("click",sip);
+document.getElementById("manualFileInput").addEventListener("change",hif);
+document.getElementById("importConfirmBtn").addEventListener("click",ei);
+document.getElementById("importCancelBtn").addEventListener("click",function(){hm("importConfirmModal");window._id=null});
+document.getElementById("importConfirmModal").addEventListener("click",function(e){if(e.target===this){hm("importConfirmModal");window._id=null}});
+
+document.addEventListener("visibilitychange",function(){if(!document.hidden&&document.getElementById("historyView").classList.contains("hidden"))rm()});
+
+ld();rm()
+});
+
+window.hideModal=hm;window.exportData=exd2;window.showImportPicker=sip;
 })();
 </script>
 <script>
-if ('serviceWorker' in navigator) { navigator.serviceWorker.register('./sw.js'); }
+if("serviceWorker"in navigator){navigator.serviceWorker.register("./sw.js")}
 </script>
 </body>
 </html>
-
-
-
